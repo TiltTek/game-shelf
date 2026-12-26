@@ -6,6 +6,14 @@ All notable changes to `tilttek/game-shelf` will be documented in this file.
 
 Updates should follow the [Keep a CHANGELOG](https://keepachangelog.com/) principles.
 
+## 0.2.1-alpha - 2026-12-26
+
+### Security
+
+- Requires `tilttek/game-catalog` 0.1.1-alpha, its latest security release; earlier versions are no longer accepted.
+- A CSV cell that starts with one of the signs `=`, `+`, `-` and `@` in full width, which some spreadsheets read as
+  the ASCII ones, is written after an apostrophe too: it could run as a formula.
+
 ## 0.2.0-alpha - 2026-12-18
 
 `GameShelves::bringable()` no longer reads a private shelf.
