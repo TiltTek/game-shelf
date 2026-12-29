@@ -1,4 +1,4 @@
-<!-- phil-dev source-sha256=78b60ae88b5ce93cceb848ea1627f93cc0c486153dc8b56985db556448fe8d82 -->
+<!-- phil-dev source-sha256=41be5aa76affdf3375918629011557c6e9ff578ebbc8e16324dbb973039d9a59 -->
 # Importation et exportation
 
 ## Importer un fichier de collection
@@ -27,10 +27,11 @@ $result->shelf;           // the shelf kept
 Chaque jeu du fichier se partage entre un exemplaire et un souhait :
 
 - ses statuts possédé, possédé auparavant, précommandé et à échanger font **un exemplaire dont l'identifiant est celui
-  du jeu**, marqué `imported` ;
+  du jeu**, marqué `imported`. Un jeu sur deux rangées, dont le membre possède deux exemplaires, fait quand même un seul
+  exemplaire : le membre ajoute l'autre à la main ;
 - ses statuts liste de souhaits, veut acheter, veut en échange et veut jouer font **un souhait**, au niveau que sa
   priorité donne quand elle va de 1 à 5 ;
-- ses parties jouées, quand le fichier les donne, deviennent les parties jouées de la **note** du membre pour ce jeu.
+- ses parties jouées, quand le fichier en compte, deviennent les parties jouées de la **note** du membre pour ce jeu.
 
 L'importation entière est gardée en une seule écriture, et l'observateur apprend ce qui a changé, comme pour tout autre
 changement.
@@ -45,8 +46,8 @@ ce que le fichier a changé :
   exemplaire que le fichier ne nomme plus reste, sauf si l'importation [synchronise](#synchroniser) ;
 - le souhait prend les genres du fichier, et son niveau quand le fichier donne une priorité ; un nouveau souhait va en
   dernier dans l'ordre du membre, et un souhait gardé garde sa place ;
-- la note prend les parties jouées du fichier, et garde sa cote, son commentaire et ses étiquettes ; une note qui ne
-  contient plus rien est supprimée.
+- la note prend les parties jouées du fichier, et garde sa cote, son commentaire et ses étiquettes ; un fichier qui dit
+  0 ne change rien, puisque c'est ce que donne une collection dont le membre ne note aucune partie.
 
 Un jeu qui ne change rien est compté dans `unchanged`. Un jeu dont les statuts ne vont pas ensemble — possédé et
 possédé auparavant, ou à échanger sans être possédé — est laissé de côté et nommé dans `refused`, tout comme un jeu qui
@@ -78,6 +79,21 @@ Une importation synchronisée ne touche jamais :
 - l'exemplaire d'un jeu que le fichier nomme mais que l'importation a laissé de côté, parce que le catalogue le cache ou
   qu'il est d'un genre non importé : les identifiants de `unmatched` et de `otherKinds` de la `CollectionImport` sont
   cherchés dans le catalogue, une lecture chacun.
+
+Elle ne déplace aucun exemplaire quand une rangée du fichier est en erreur, ou quand aucun jeu n'y a été lu : les jeux
+absents de l'importation sont peut-être ceux qui n'ont pas pu être lus. L'importation ne fait alors qu'ajouter et mettre
+à jour, et le dit :
+
+```php
+$result->synchronizationRefused; // true: no copy was moved to previously owned
+$result->unreadRows;             // the first rows in error, with their line and why
+```
+
+Dites au membre que rien n'a été retiré, montrez-lui les rangées, et importez de nouveau le fichier une fois corrigé. Un
+jeu sur deux rangées n'est pas une erreur, et ne retient rien.
+
+Un fichier vide ne vide jamais une étagère. Un membre qui n'a plus aucun jeu retire tous ses exemplaires avec
+[`removeAll()`](shelves.md#retirer-tous-les-exemplaires).
 
 Une importation de certains genres de jeux ne déplace les exemplaires des autres genres que lorsque le fichier ne les
 nomme plus du tout : un fichier qui les liste encore les garde par `otherKinds`.

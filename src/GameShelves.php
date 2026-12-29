@@ -21,6 +21,7 @@ use Tilttek\GameShelf\Event\GameWished;
 use Tilttek\GameShelf\Event\ShelfEvent;
 use Tilttek\GameShelf\Event\WishWithdrawn;
 use Tilttek\GameShelf\Exception\InvalidShelf;
+use Tilttek\GameShelf\Exception\ShelfConflict;
 use Tilttek\GameShelf\Exception\ShelfRefused;
 use Tilttek\GameShelf\Internal\Identifier;
 
@@ -97,6 +98,27 @@ final readonly class GameShelves
     }
 
     /**
+     * Removes every copy of the shelf, those entered by hand included; the wishes, the notes and who sees them stay. A
+     * shelf without a copy is left as it is.
+     *
+     * @param ?int $version that of the shelf the member saw when they confirmed: a copy placed since is not removed unseen
+     *
+     * @throws ShelfConflict when the shelf is no longer at that version
+     */
+    public function removeAll(string $member, ?int $version = null): Shelf
+    {
+        $shelf = $this->shelf($member);
+
+        if ([] === $shelf->copies()) {
+            return $shelf;
+        }
+
+        return $this->change($member, static fn (Shelf $shelf): Shelf => null === $version || $version === $shelf->version
+            ? $shelf->withoutCopies()
+            : throw ShelfConflict::changed($shelf->member));
+    }
+
+    /**
      * Wishes a game, last of the member's order, or replaces the wish of the same game at its place.
      *
      * @throws EntryNotFound when the game is not in the catalogue
@@ -167,16 +189,18 @@ final readonly class GameShelves
      * trade is one copy whose identifier is the game's: a later import replaces its statuses and keeps the rest of
      * it; the copies placed by hand under other identifiers are never touched. A game wished is a wish whose kinds the
      * file replaces, with the level its priority gives when it has one; a new wish goes last of the member's order.
-     * The plays the file gives replace those of the note.
+     * The plays the file gives replace those of the note, unless they are 0.
      *
      * By default a copy the file no longer names stays. `ImportMode::Synchronize` moves the imported copies the file no
      * longer names as a copy to previously owned, keeping the rest of them; the copies entered by hand, and the copies
      * of a game the file names but the import left out — hidden in the catalogue, of a kind not imported, or with
-     * statuses that do not go together —, are never touched.
+     * statuses that do not go together —, are never touched. A file with a row in error, or in which no game was read, moves
+     * no copy: the games missing from it may be those that could not be read. The result says so, and names the rows.
      */
     public function import(string $member, CollectionImport $import, ImportMode $mode = ImportMode::Add): ShelfImport
     {
-        $kept = ImportMode::Synchronize === $mode ? $this->leftOut($import) : null;
+        $refused = ImportMode::Synchronize === $mode && !$this->isWhole($import);
+        $kept = ImportMode::Synchronize === $mode && !$refused ? $this->leftOut($import) : null;
         $result = new ShelfImport($this->shelf($member));
         $after = $this->change($member, function (Shelf $shelf) use ($import, $kept, &$result): Shelf {
             $result = $this->imported($shelf, $import->items, $kept);
@@ -194,6 +218,8 @@ final readonly class GameShelves
             $result->unchanged,
             $result->refused,
             $result->copiesPreviouslyOwned,
+            $refused,
+            $import->file->errors,
         );
     }
 
@@ -254,6 +280,16 @@ final readonly class GameShelves
                 }
             }
         }
+    }
+
+    /**
+     * Whether a game missing from the import is missing from the file: every row was read, and there was one.
+     */
+    private function isWhole(CollectionImport $import): bool
+    {
+        return [] === $import->file->errors
+            && 0 === $import->file->moreErrors
+            && [] !== [...$import->items, ...$import->unmatched, ...$import->otherKinds];
     }
 
     /**
@@ -391,7 +427,8 @@ final readonly class GameShelves
             $changes['wishesAdded'] = new Wish($game, $kinds, $level);
         }
 
-        if (null !== $item->plays && $item->plays !== ($note->plays ?? 0)) {
+        // A collection whose member never logs a play gives 0 for every game.
+        if (null !== $item->plays && 0 !== $item->plays && $item->plays !== $note?->plays) {
             $changes['playsUpdated'] = ($note ?? new Note($game))->withPlays($item->plays);
         }
 
@@ -408,10 +445,6 @@ final readonly class GameShelves
             } else {
                 $counted[] = 'playsUpdated';
                 $notes[$game] = $change;
-
-                if ($change->isEmpty()) {
-                    unset($notes[$game]);
-                }
             }
         }
 

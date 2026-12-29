@@ -1,4 +1,4 @@
-<!-- phil-dev source-sha256=4542aaf520a754229768a02ddaf7294442e8708cfae46f8edfd9613492e40439 -->
+<!-- phil-dev source-sha256=8f43997de9db5281df56b2301446848c48ed4b34b89536fd1708b9111c5186ef -->
 # Journal des modifications
 
 [English](CHANGELOG.md)
@@ -6,6 +6,30 @@
 Tous les changements notables de `tilttek/game-shelf` seront consignés dans ce fichier.
 
 Les mises à jour devraient suivre les principes de [Keep a CHANGELOG](https://keepachangelog.com/).
+
+## 0.3.0-alpha - 2026-12-29
+
+### Ajouté
+
+- `GameShelves::removeAll()` retire d'un coup tous les exemplaires d'une étagère, ceux saisis à la main compris, et
+  garde les souhaits et les notes. Elle prend la version de l'étagère que le membre a vue, pour qu'un exemplaire placé
+  depuis ne soit pas retiré sans être vu. Un fichier vide ne vide toujours rien.
+- `ShelfImport::$synchronizationRefused` dit qu'une importation synchronisée n'a déplacé aucun exemplaire, et
+  `ShelfImport::$unreadRows` nomme les premières rangées du fichier en erreur : dites au membre que rien n'a été retiré,
+  et pourquoi.
+
+### Modifié
+
+- Exige `tilttek/game-catalog` 0.1.2, qui lit deux exemplaires d'un jeu : un tel fichier synchronise l'étagère, alors qu'il
+  était retenu comme en erreur.
+
+### Corrigé
+
+- L'importation d'un fichier qui dit 0 partie ne remplace plus les parties qu'un membre a tapées dans sa note : une
+  collection donne 0 pour chaque jeu quand son membre ne note aucune partie.
+- Une importation synchronisée passait à « possédé auparavant » les jeux des rangées qu'elle ne pouvait pas lire : une
+  collection entière, quand ses statuts étaient écrits d'une façon que le lecteur refuse. Un fichier qui a une rangée en
+  erreur, ou dans lequel aucun jeu n'a été lu, ne fait plus qu'ajouter et mettre à jour.
 
 ## 0.2.1-alpha - 2026-12-26
 
